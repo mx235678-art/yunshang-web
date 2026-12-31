@@ -99,22 +99,13 @@ async function api(path,data){var h={"Content-Type":"application/json"};if(token
 async function login(){var j=await api("/user/login",{account:$("account").value,password:$("pwd").value});if(j.code==1&&j.data&&j.data.userinfo){token=j.data.userinfo.token;localStorage.setItem("ys_token",token);log("登录成功");return true}log("登录失败 code="+j.code+" "+(j.msg||""));return false}
 function rowsOf(j){var d=j.data||{};return d.list||d.data||(Array.isArray(d)?d:[])}
 async function loadGoods(){
-  var price=parseFloat($("price").value),sel=$("goodsSel");sel.innerHTML="";
-  var s=await api("/index/getSeries",{}),series=rowsOf(s),all=[];
-  log("系列 code="+s.code+" 共"+series.length);
-  for(var i=0;i<series.length;i++){
-    var g=await api("/index/getCollectionGoods",{series_id:series[i].id||series[i].series_id});
-    rowsOf(g).forEach(function(r){all.push(r)});
-  }
+  var price=parseFloat($("price").value)||20,sel=$("goodsSel");sel.innerHTML="";var all=[];
+  for(var t of [2,1]){var j=await api("/box/blind_box/list",{list_rows:50,page:1,goods_type:t});var rows=rowsOf(j);log("发售列表 type="+t+" code="+j.code+" 共"+rows.length);rows.forEach(function(r){r.goods_type=t;all.push(r)})}
+  if(!all.length){for(var ty of [10,20]){var s2=await api("/index/getSeries?type="+ty,{});var series=rowsOf(s2);log("系列 type="+ty+" 共"+series.length);for(var i=0;i<series.length;i++){var g=await api("/index/getCollectionGoods",{series_id:series[i].id||series[i].series_id});rowsOf(g).forEach(function(r){all.push(r)})}}}
   log("藏品共"+all.length+"件");
-  all.forEach(function(r){
-    var p=parseFloat(r.price||r.sale_price||0),n=r.goods_name||r.name||"",id=r.id||r.goods_id;
-    var o=document.createElement("option");o.value=id;o.textContent=n+" ¥"+p+" id="+id;o.dataset.name=n;o.dataset.price=p;sel.appendChild(o);
-  });
-  for(var k=0;k<sel.options.length;k++){
-    if(Math.abs(parseFloat(sel.options[k].dataset.price)-price)<0.01){sel.selectedIndex=k;break}
-  }
-  if(sel.value){$("goodsId").value=sel.value;$("saleTitle").textContent=" 首发抢购《"+sel.options[sel.selectedIndex].dataset.name+"》¥"+price;log("自动选 "+sel.options[sel.selectedIndex].textContent)}
+  all.forEach(function(r){var p=parseFloat(r.price||r.sale_price||r.goods_price||0),n=r.goods_name||r.name||r.title||"",id=r.id||r.goods_id;log(n+" ¥"+p+" id="+id+" type="+r.goods_type);var o=document.createElement("option");o.value=id;o.textContent=n+" ¥"+p+" id="+id;o.dataset.name=n;o.dataset.price=p;o.dataset.type=r.goods_type||1;sel.appendChild(o)});
+  for(var k=0;k<sel.options.length;k++){if(Math.abs(parseFloat(sel.options[k].dataset.price)-price)<0.01){sel.selectedIndex=k;break}}
+  if(sel.value){$("goodsId").value=sel.value;window.GTYPE=sel.options[sel.selectedIndex].dataset.type;$("saleTitle").textContent=" 首发抢购《"+sel.options[sel.selectedIndex].dataset.name+"》¥"+price;log("自动选 "+sel.options[sel.selectedIndex].textContent)}
   else log("没找到¥"+price+"藏品，下拉手选或手填goods_id");
 }
 $("goodsSel").onchange=function(){var o=this.options[this.selectedIndex];if(!o)return;$("goodsId").value=o.value;$("price").value=o.dataset.price;$("statPrice").textContent="¥"+o.dataset.price;$("saleTitle").textContent=" 首发抢购《"+o.dataset.name+"》¥"+o.dataset.price;log("已选 "+o.textContent)};
@@ -122,7 +113,7 @@ $("btnLogin").onclick=async function(){stat("登录中");if(await login()){stat(
 function findLink(o){if(!o)return"";if(typeof o==="string")return /^https?:/.test(o)?o:"";for(var k in o){var v=findLink(o[k]);if(v)return v}return""}
 async function buyOnce(){
   tries++;
-  var j=await api("/order/pay/CreateOrder",{goods_type:1,goods_id:$("goodsId").value,num:parseInt($("num").value)||1,pay_type:4,pay_way:"huifu",batch_id:"",price:1});
+  var j=await api("/order/pay/CreateOrder",{goods_type:parseInt(window.GTYPE||1),goods_id:$("goodsId").value,num:parseInt($("num").value)||1,pay_type:4,pay_way:"huifu",batch_id:"",price:1});
   log("下单 code="+j.code+" "+(j.msg||"")+" 已发"+tries+" 失败"+fails+" 用时"+((Date.now()-t0)/1000).toFixed(1)+"s");
   if(j.code==1&&j.data){
     $("statGot").textContent=$("num").value;$("orderNoText").textContent="订单 "+(j.data.order_sn||"");
