@@ -1,0 +1,89 @@
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>云上拾物</title>
+<style>body{font-family:sans-serif;padding:16px}h2{color:#c92a2a}input,button{display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;box-sizing:border-box}.row{display:flex;gap:8px}.row>*{flex:1}#log{white-space:pre-wrap;font-size:12px;height:220px;overflow:auto;border:1px solid #ccc;padding:8px;background:#111;color:#7f7}.big{background:#c92a2a;color:#fff;font-weight:700;border:0}</style></head>
+<body><h2>云上拾物 首发抢购</h2>
+<input id="account" placeholder="手机号/账号"><input id="pwd" type="password" placeholder="登录密码">
+<button onclick="testLogin()">测登录</button>
+<input id="gname" placeholder="藏品名（空=自动找20.00）">
+<div class="row"><input id="price" value="20.00"><input id="num" value="1"></div>
+<input id="goodsId" placeholder="goods_id（自动查）">
+<div class="row"><input id="start" type="datetime-local"><input id="interval" value="300"></div>
+<button class="big" onclick="arm()">武装抢购（手动支付）</button>
+<button onclick="stopAll()">停止</button>
+<input id="payLink" placeholder="支付链接">
+<button onclick="copyLink()">一键复制支付链接</button>
+<div id="log"></div>
+<script>
+var API="https://api.yunshangshiwu.com/api",token=localStorage.getItem("ys_token")||"",running=false,tries=0,fails=0,t0=0;
+function $(i){return document.getElementById(i)}
+function log(m){var e=$("log");e.textContent="["+new Date().toLocaleTimeString()+"] "+m+"\n"+e.textContent}
+["account","pwd","gname","price","num","goodsId","interval"].forEach(function(k){var v=localStorage.getItem("ys_"+k);if(v)$(k).value=v;$(k).onchange=function(){localStorage.setItem("ys_"+k,$(k).value)}});
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function api(path,data){
+ var h={"Content-Type":"application/json"};if(token)h.token=token;
+ var r=await fetch(API+path,{method:"POST",headers:h,body:JSON.stringify(data||{})});
+ return await r.json();
+}
+async function login(){
+ var j=await api("/user/login",{account:$("account").value,password:$("pwd").value});
+ if(j.code==1&&j.data&&j.data.userinfo){token=j.data.userinfo.token;localStorage.setItem("ys_token",token);log("登录成功");return true}
+ log("登录失败 code="+j.code+" "+(j.msg||""));return false;
+}
+async function testLogin(){await login();await findGoods()}
+function rowsOf(j){var d=j.data||{};return d.list||d.data||(Array.isArray(d)?d:[])}
+async function findGoods(){
+ var name=$("gname").value.trim(),price=parseFloat($("price").value);
+ var s=await api("/index/getSeries",{});
+ var series=rowsOf(s);log("系列 code="+s.code+" 共"+series.length);
+ for(var i=0;i<series.length;i++){
+  var sid=series[i].id||series[i].series_id;
+  var g=await api("/index/getCollectionGoods",{series_id:sid});
+  var rows=rowsOf(g);
+  for(var k=0;k<rows.length;k++){
+   var r=rows[k],p=parseFloat(r.price||r.sale_price||0),n=r.goods_name||r.name||"";
+   if((!name||n.indexOf(name)>=0)&&Math.abs(p-price)<0.01){
+    $("goodsId").value=r.id||r.goods_id;if(!$("gname").value)$("gname").value=n;
+    log("找到 "+n+" ¥"+p+" goods_id="+$("goodsId").value);return r;
+   }
+  }
+ }
+ log("没找到 ¥"+price+" 藏品，手填goods_id");return null;
+}
+function findLink(o){if(!o)return"";if(typeof o==="string")return /^https?:/.test(o)?o:"";for(var k in o){var v=findLink(o[k]);if(v)return v}return""}
+async function buyOnce(){
+ tries++;
+ var j=await api("/order/pay/CreateOrder",{goods_type:1,goods_id:$("goodsId").value,num:parseInt($("num").value)||1,pay_type:4,pay_way:"huifu",batch_id:"",price:1});
+ log("下单 code="+j.code+" "+(j.msg||"")+" 已发"+tries+" 失败"+fails+" 用时"+((Date.now()-t0)/1000).toFixed(1)+"s");
+ if(j.code==1&&j.data){
+  log("下单成功 订单 "+(j.data.order_sn||"")+" id="+(j.data.order_id||""));
+  var p=await api("/order/pay/doPay",{pay_type:4,order_number:j.data.order_sn,order_type:1,pay_way:"huifu",pay_scene:"h5",returnurl:location.href});
+  var link=findLink(p.data);
+  if(link){$("payLink").value=link;log("支付链接 "+link)}
+  else log("没提取到支付链接，去订单手动付款 code="+p.code+" "+(p.msg||""));
+  return "ok";
+ }
+ fails++;
+ if(/售罄|已售完|库存不足|已结束|限购|已购买/.test(j.msg||""))return "stop";
+ return "retry";
+}
+async function arm(){
+ if(running){log("已在运行");return}
+ running=true;tries=0;fails=0;
+ if(!token&&!await login()){running=false;return}
+ if(!$("goodsId").value)await findGoods();
+ if(!$("goodsId").value){log("没goods_id停");running=false;return}
+ var start=$("start").value?new Date($("start").value).getTime():Date.now();
+ log("已武装 goods_id="+$("goodsId").value+" 等开抢");
+ while(running&&Date.now()<start)await sleep(500);
+ t0=Date.now();
+ while(running){
+  try{var r=await buyOnce();if(r!=="retry"){log("停止 "+r);break}}
+  catch(e){fails++;log("网络错误 "+e.message+" 继续")}
+  await sleep(parseInt($("interval").value)||300);
+ }
+ running=false;
+}
+function stopAll(){running=false;log("已停止")}
+function copyLink(){$("payLink").select();document.execCommand("copy");log("已复制")}
+log("就绪，测登录自动找20.00藏品");
+</script></body></html>
