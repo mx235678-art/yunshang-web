@@ -1,89 +1,160 @@
-<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>云上拾物</title>
-<style>body{font-family:sans-serif;padding:16px}h2{color:#c92a2a}input,button{display:block;width:100%;margin:8px 0;padding:12px;font-size:16px;box-sizing:border-box}.row{display:flex;gap:8px}.row>*{flex:1}#log{white-space:pre-wrap;font-size:12px;height:220px;overflow:auto;border:1px solid #ccc;padding:8px;background:#111;color:#7f7}.big{background:#c92a2a;color:#fff;font-weight:700;border:0}</style></head>
-<body><h2>云上拾物 首发抢购</h2>
-<input id="account" placeholder="手机号/账号"><input id="pwd" type="password" placeholder="登录密码">
-<button onclick="testLogin()">测登录</button>
-<input id="gname" placeholder="藏品名（空=自动找20.00）">
-<div class="row"><input id="price" value="20.00"><input id="num" value="1"></div>
-<input id="goodsId" placeholder="goods_id（自动查）">
-<div class="row"><input id="start" type="datetime-local"><input id="interval" value="300"></div>
-<button class="big" onclick="arm()">武装抢购（手动支付）</button>
-<button onclick="stopAll()">停止</button>
-<input id="payLink" placeholder="支付链接">
-<button onclick="copyLink()">一键复制支付链接</button>
-<div id="log"></div>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{background:#fdf7f5;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#2b1215}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:560px;margin:0 auto;background:#fdf7f5}
+button{font-family:inherit;border:none;cursor:pointer;border-radius:2px}
+input,select{font-family:inherit;border:none;outline:none;width:100%;border-radius:2px}
+.head{padding:14px 16px 8px;display:flex;align-items:center}
+.head .tt{flex:1}.head h1{margin:0;font-size:22px;font-weight:bold;color:#2b1215}
+.head .sub{font-size:12px;color:#bfa0a3;margin-top:2px}
+#clock{font-size:17px;font-weight:bold;color:#d97706}
+.statcard{background:#fff0f0;padding:12px;margin:4px 16px 0;display:flex;align-items:center}
+.statcard .col{flex:1;min-width:0}.statcard .lab{font-size:11px;color:#bfa0a3}
+.statcard .val{font-size:16px;font-weight:bold;margin-top:2px;white-space:nowrap;overflow:hidden}
+.tabs{background:#faece8;padding:3px;margin:10px 16px 0;display:flex}
+.tabs button{flex:1;height:40px;font-size:14px;background:#faece8;color:#966267}
+.tabs button.on{background:#ffffff;color:#c92a2a}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.panes{padding:12px 16px}
+.card{background:#ffffff;padding:12px;margin-bottom:10px}
+.cardhead{display:flex;align-items:center}
+.cardhead .ic{font-size:14px;font-weight:bold}
+.cardhead .ct{font-size:15px;font-weight:bold;color:#2b1215;flex:1}
+.cardhead .rt{font-size:11px;color:#bfa0a3}
+.row{display:flex;align-items:center}
+.inp{background:#fdf7f5;padding:8px 10px;font-size:13px;color:#2b1215}
+.inp::placeholder{color:#bfa0a3}.inp15{font-size:15px;padding:10px 11px}
+.hint{font-size:11px;color:#bfa0a3;margin-top:4px;line-height:1.5}
+.selbtn{width:100%;height:44px;background:#fdf7f5;color:#2b1215;font-size:15px;margin-top:10px;padding:0 10px}
+.lab11{font-size:11px;color:#bfa0a3}
+.logcard{background:#fff0f0;padding:12px;margin-bottom:10px}
+.loghead{display:flex;align-items:center}
+.loghead .lt{flex:1;font-size:14px;font-weight:bold;color:#881337}
+.logtext{font-size:12px;color:#966267;margin-top:6px;white-space:pre-wrap;word-break:break-all;line-height:1.6;height:220px;overflow-y:auto}
+.bottom{margin:8px 16px 12px;display:flex}.bottom button{height:48px}
+.bmain{flex:1;background:#c92a2a;color:#ffffff;font-size:16px}
+.bstop{width:84px;background:#faece8;color:#966267;font-size:15px;margin-left:10px}
+.bcheck{width:104px;background:#fff0f0;color:#c92a2a;font-size:14px;margin-left:10px}
+</style></head><body>
+<div id="app">
+  <div class="head"><div class="tt"><h1>云上拾物工作台</h1><div class="sub">首发抢购</div></div><div id="clock">--:--:--</div></div>
+  <div class="statcard">
+    <div class="col"><div class="lab">抢购状态</div><div class="val" id="statState" style="color:#c92a2a">未开始</div></div>
+    <div class="col"><div class="lab">价格</div><div class="val" id="statPrice" style="color:#2b1215">¥20.00</div></div>
+    <div class="col"><div class="lab">已抢到</div><div class="val" id="statGot" style="color:#c92a2a">0</div></div>
+  </div>
+  <div class="tabs"><button class="on">首发</button></div>
+  <div class="scroll"><div class="panes">
+    <div class="card">
+      <div class="cardhead"><span class="ic" style="color:#a61e1e">◉</span><span class="ct"> 账户登录</span><span class="rt">密码只存本机</span></div>
+      <input class="inp inp15" id="account" placeholder="手机号/账号" style="margin-top:10px">
+      <input class="inp inp15" id="pwd" type="password" placeholder="登录密码" style="margin-top:8px">
+      <div class="row" style="margin-top:8px"><button id="btnLogin" style="flex:1;height:42px;font-size:14px;color:#a61e1e;background:#fff0f0">测登录</button></div>
+      <div class="hint">测登录后自动拉藏品下拉，自动选¥20.00那件</div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><span class="ic" style="color:#c92a2a">★</span><span class="ct" id="saleTitle"> 首发抢购 ¥20.00</span><span style="font-size:11px;font-weight:bold;color:#c92a2a">手动支付</span></div>
+      <select class="selbtn" id="goodsSel"><option value="">选择藏品 ▼（测登录后自动拉取）</option></select>
+      <div class="row" style="margin-top:8px;align-items:flex-start">
+        <div style="flex:1;min-width:0"><div class="lab11">价格</div><input class="inp inp15" id="price" value="20.00"></div>
+        <div style="flex:1;min-width:0;margin-left:10px"><div class="lab11">数量</div><input class="inp inp15" id="num" value="1" inputmode="numeric"></div>
+      </div>
+      <div class="row" style="margin-top:8px;align-items:flex-start">
+        <div style="flex:1;min-width:0"><div class="lab11">开抢时间</div><input class="inp" id="start" type="datetime-local" style="font-size:15px"></div>
+        <div style="flex:1;min-width:0;margin-left:10px"><div class="lab11">间隔ms</div><input class="inp inp15" id="interval" value="300" inputmode="numeric"></div>
+      </div>
+      <input class="inp" id="goodsId" placeholder="goods_id（下拉自动填）" style="margin-top:8px">
+      <div class="hint">提前武装，到点连打下单；抢到出支付链接手动付</div>
+    </div>
+    <div class="card">
+      <div class="cardhead"><span class="ic" style="color:#a61e1e">⬢</span><span class="ct"> 支付链接</span><span class="rt">手动支付</span></div>
+      <div id="orderNoText" style="font-size:12px;color:#693439;margin-top:6px"></div>
+      <input class="inp" id="payLink" placeholder="抢到后显示收银台链接" style="font-size:12px;color:#693439;padding:10px 11px;margin-top:10px">
+      <div class="row" style="margin-top:8px">
+        <button id="btnCopy" style="flex:1;height:42px;font-size:14px;color:#a61e1e;background:#fff0f0">一键复制支付链接</button>
+        <button id="btnOpen" style="flex:1;height:42px;font-size:14px;color:#a61e1e;background:#fff0f0;margin-left:8px">打开支付链接</button>
+      </div>
+    </div>
+    <div class="logcard">
+      <div class="loghead"><span class="lt">首发抢购日志</span></div>
+      <div class="logtext" id="logText">测登录后自动拉藏品，武装后每发返回记在这里</div>
+    </div>
+  </div></div>
+  <div class="bottom"><button class="bmain" id="btnArm">武装抢购（手动支付）</button><button class="bstop" id="btnStop">停止</button></div>
+</div>
 <script>
 var API="https://api.yunshangshiwu.com/api",token=localStorage.getItem("ys_token")||"",running=false,tries=0,fails=0,t0=0;
 function $(i){return document.getElementById(i)}
-function log(m){var e=$("log");e.textContent="["+new Date().toLocaleTimeString()+"] "+m+"\n"+e.textContent}
-["account","pwd","gname","price","num","goodsId","interval"].forEach(function(k){var v=localStorage.getItem("ys_"+k);if(v)$(k).value=v;$(k).onchange=function(){localStorage.setItem("ys_"+k,$(k).value)}});
+setInterval(function(){$("clock").textContent=new Date().toLocaleTimeString()},500);
+function log(m){var e=$("logText");e.textContent="["+new Date().toLocaleTimeString()+"] "+m+"\n"+e.textContent}
+function stat(s){$("statState").textContent=s}
+["account","pwd","price","num","goodsId","interval"].forEach(function(k){var v=localStorage.getItem("ys_"+k);if(v)$(k).value=v;$(k).onchange=function(){localStorage.setItem("ys_"+k,$(k).value);if(k==="price")$("statPrice").textContent="¥"+$(k).value}});
+$("statPrice").textContent="¥"+$("price").value;
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
-async function api(path,data){
- var h={"Content-Type":"application/json"};if(token)h.token=token;
- var r=await fetch(API+path,{method:"POST",headers:h,body:JSON.stringify(data||{})});
- return await r.json();
-}
-async function login(){
- var j=await api("/user/login",{account:$("account").value,password:$("pwd").value});
- if(j.code==1&&j.data&&j.data.userinfo){token=j.data.userinfo.token;localStorage.setItem("ys_token",token);log("登录成功");return true}
- log("登录失败 code="+j.code+" "+(j.msg||""));return false;
-}
-async function testLogin(){await login();await findGoods()}
+async function api(path,data){var h={"Content-Type":"application/json"};if(token)h.token=token;var r=await fetch(API+path,{method:"POST",headers:h,body:JSON.stringify(data||{})});return await r.json()}
+async function login(){var j=await api("/user/login",{account:$("account").value,password:$("pwd").value});if(j.code==1&&j.data&&j.data.userinfo){token=j.data.userinfo.token;localStorage.setItem("ys_token",token);log("登录成功");return true}log("登录失败 code="+j.code+" "+(j.msg||""));return false}
 function rowsOf(j){var d=j.data||{};return d.list||d.data||(Array.isArray(d)?d:[])}
-async function findGoods(){
- var name=$("gname").value.trim(),price=parseFloat($("price").value);
- var s=await api("/index/getSeries",{});
- var series=rowsOf(s);log("系列 code="+s.code+" 共"+series.length);
- for(var i=0;i<series.length;i++){
-  var sid=series[i].id||series[i].series_id;
-  var g=await api("/index/getCollectionGoods",{series_id:sid});
-  var rows=rowsOf(g);
-  for(var k=0;k<rows.length;k++){
-   var r=rows[k],p=parseFloat(r.price||r.sale_price||0),n=r.goods_name||r.name||"";
-   if((!name||n.indexOf(name)>=0)&&Math.abs(p-price)<0.01){
-    $("goodsId").value=r.id||r.goods_id;if(!$("gname").value)$("gname").value=n;
-    log("找到 "+n+" ¥"+p+" goods_id="+$("goodsId").value);return r;
-   }
+async function loadGoods(){
+  var price=parseFloat($("price").value),sel=$("goodsSel");sel.innerHTML="";
+  var s=await api("/index/getSeries",{}),series=rowsOf(s),all=[];
+  log("系列 code="+s.code+" 共"+series.length);
+  for(var i=0;i<series.length;i++){
+    var g=await api("/index/getCollectionGoods",{series_id:series[i].id||series[i].series_id});
+    rowsOf(g).forEach(function(r){all.push(r)});
   }
- }
- log("没找到 ¥"+price+" 藏品，手填goods_id");return null;
+  log("藏品共"+all.length+"件");
+  all.forEach(function(r){
+    var p=parseFloat(r.price||r.sale_price||0),n=r.goods_name||r.name||"",id=r.id||r.goods_id;
+    var o=document.createElement("option");o.value=id;o.textContent=n+" ¥"+p+" id="+id;o.dataset.name=n;o.dataset.price=p;sel.appendChild(o);
+  });
+  for(var k=0;k<sel.options.length;k++){
+    if(Math.abs(parseFloat(sel.options[k].dataset.price)-price)<0.01){sel.selectedIndex=k;break}
+  }
+  if(sel.value){$("goodsId").value=sel.value;$("saleTitle").textContent=" 首发抢购《"+sel.options[sel.selectedIndex].dataset.name+"》¥"+price;log("自动选 "+sel.options[sel.selectedIndex].textContent)}
+  else log("没找到¥"+price+"藏品，下拉手选或手填goods_id");
 }
+$("goodsSel").onchange=function(){var o=this.options[this.selectedIndex];if(!o)return;$("goodsId").value=o.value;$("price").value=o.dataset.price;$("statPrice").textContent="¥"+o.dataset.price;$("saleTitle").textContent=" 首发抢购《"+o.dataset.name+"》¥"+o.dataset.price;log("已选 "+o.textContent)};
+$("btnLogin").onclick=async function(){stat("登录中");if(await login()){stat("已登录");await loadGoods()}else stat("未开始")};
 function findLink(o){if(!o)return"";if(typeof o==="string")return /^https?:/.test(o)?o:"";for(var k in o){var v=findLink(o[k]);if(v)return v}return""}
 async function buyOnce(){
- tries++;
- var j=await api("/order/pay/CreateOrder",{goods_type:1,goods_id:$("goodsId").value,num:parseInt($("num").value)||1,pay_type:4,pay_way:"huifu",batch_id:"",price:1});
- log("下单 code="+j.code+" "+(j.msg||"")+" 已发"+tries+" 失败"+fails+" 用时"+((Date.now()-t0)/1000).toFixed(1)+"s");
- if(j.code==1&&j.data){
-  log("下单成功 订单 "+(j.data.order_sn||"")+" id="+(j.data.order_id||""));
-  var p=await api("/order/pay/doPay",{pay_type:4,order_number:j.data.order_sn,order_type:1,pay_way:"huifu",pay_scene:"h5",returnurl:location.href});
-  var link=findLink(p.data);
-  if(link){$("payLink").value=link;log("支付链接 "+link)}
-  else log("没提取到支付链接，去订单手动付款 code="+p.code+" "+(p.msg||""));
-  return "ok";
- }
- fails++;
- if(/售罄|已售完|库存不足|已结束|限购|已购买/.test(j.msg||""))return "stop";
- return "retry";
+  tries++;
+  var j=await api("/order/pay/CreateOrder",{goods_type:1,goods_id:$("goodsId").value,num:parseInt($("num").value)||1,pay_type:4,pay_way:"huifu",batch_id:"",price:1});
+  log("下单 code="+j.code+" "+(j.msg||"")+" 已发"+tries+" 失败"+fails+" 用时"+((Date.now()-t0)/1000).toFixed(1)+"s");
+  if(j.code==1&&j.data){
+    $("statGot").textContent=$("num").value;$("orderNoText").textContent="订单 "+(j.data.order_sn||"");
+    log("下单成功 订单 "+(j.data.order_sn||"")+" id="+(j.data.order_id||""));
+    var p=await api("/order/pay/doPay",{pay_type:4,order_number:j.data.order_sn,order_type:1,pay_way:"huifu",pay_scene:"h5",returnurl:location.href});
+    var link=findLink(p.data);
+    if(link){$("payLink").value=link;log("支付链接 "+link)}else log("没提取到支付链接，去订单手动付款 code="+p.code+" "+(p.msg||""));
+    return "ok";
+  }
+  fails++;
+  if(/售罄|已售完|库存不足|已结束|限购|已购买/.test(j.msg||""))return "stop";
+  return "retry";
 }
-async function arm(){
- if(running){log("已在运行");return}
- running=true;tries=0;fails=0;
- if(!token&&!await login()){running=false;return}
- if(!$("goodsId").value)await findGoods();
- if(!$("goodsId").value){log("没goods_id停");running=false;return}
- var start=$("start").value?new Date($("start").value).getTime():Date.now();
- log("已武装 goods_id="+$("goodsId").value+" 等开抢");
- while(running&&Date.now()<start)await sleep(500);
- t0=Date.now();
- while(running){
-  try{var r=await buyOnce();if(r!=="retry"){log("停止 "+r);break}}
-  catch(e){fails++;log("网络错误 "+e.message+" 继续")}
-  await sleep(parseInt($("interval").value)||300);
- }
- running=false;
-}
-function stopAll(){running=false;log("已停止")}
-function copyLink(){$("payLink").select();document.execCommand("copy");log("已复制")}
-log("就绪，测登录自动找20.00藏品");
+$("btnArm").onclick=async function(){
+  if(running){log("已在运行");return}
+  running=true;tries=0;fails=0;stat("武装中");
+  if(!token&&!await login()){running=false;stat("未开始");return}
+  if(!$("goodsId").value)await loadGoods();
+  if(!$("goodsId").value){log("没goods_id停");running=false;stat("未开始");return}
+  var start=$("start").value?new Date($("start").value).getTime():Date.now();
+  log("已武装 goods_id="+$("goodsId").value+" 等开抢");stat("等待开抢");
+  while(running&&Date.now()<start)await sleep(200);
+  t0=Date.now();stat("抢购中");
+  while(running){
+    try{var r=await buyOnce();if(r!=="retry"){log("停止 "+r);stat(r==="ok"?"已抢到":"已结束");break}}
+    catch(e){fails++;log("网络错误 "+e.message+" 已发"+tries+" 失败"+fails+" 用时"+((Date.now()-t0)/1000).toFixed(1)+"s 继续")}
+    await sleep(parseInt($("interval").value)||300);
+  }
+  running=false;
+};
+$("btnStop").onclick=function(){running=false;stat("已停止");log("已停止 已发"+tries+" 失败"+fails)};
+$("btnCopy").onclick=function(){$("payLink").select();document.execCommand("copy");log("支付链接已复制")};
+$("btnOpen").onclick=function(){if($("payLink").value)window.open($("payLink").value)};
+log("就绪，测登录自动拉藏品选¥20.00");
 </script></body></html>
