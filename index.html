@@ -68,7 +68,7 @@ input,select{font-family:inherit;border:none;outline:none;width:100%;border-radi
         <div style="flex:1;min-width:0;margin-left:10px"><div class="lab11">间隔ms</div><input class="inp inp15" id="interval" value="300" inputmode="numeric"></div>
       </div>
       <input class="inp" id="goodsId" placeholder="goods_id（下拉自动填）" style="margin-top:8px">
-      <div class="hint">提前武装，到点连打下单；抢到出支付链接手动付</div>
+      <div class="hint">提前武装看倒计时，到点前2秒预热连打；抢到出支付链接手动付</div>
     </div>
     <div class="card">
       <div class="cardhead"><span class="ic" style="color:#a61e1e">⬢</span><span class="ct"> 支付链接</span><span class="rt">手动支付</span></div>
@@ -87,7 +87,7 @@ input,select{font-family:inherit;border:none;outline:none;width:100%;border-radi
   <div class="bottom"><button class="bmain" id="btnArm">武装抢购（手动支付）</button><button class="bstop" id="btnStop">停止</button></div>
 </div>
 <script>
-var API="https://api.yunshangshiwu.com/api",token=localStorage.getItem("ys_token")||"",running=false,tries=0,fails=0,t0=0;
+var API="https://api.yunshangshiwu.com/api",token=localStorage.getItem("ys_token")||"",running=false,tries=0,fails=0,t0=0,armGen=0,LEAD=2000;
 function $(i){return document.getElementById(i)}
 setInterval(function(){$("clock").textContent=new Date().toLocaleTimeString()},500);
 function log(m){var e=$("logText");e.textContent="["+new Date().toLocaleTimeString()+"] "+m+"\n"+e.textContent}
@@ -114,7 +114,7 @@ function findLink(o){if(!o)return"";if(typeof o==="string")return /^https?:/.tes
 async function buyOnce(){
   tries++;
   var j=await api("/order/pay/CreateOrder",{goods_type:parseInt(window.GTYPE||1),goods_id:$("goodsId").value,num:parseInt($("num").value)||1,pay_type:4,pay_way:"huifu",batch_id:"",price:1});
-  log("下单 code="+j.code+" "+(j.msg||"")+" 已发"+tries+" 失败"+fails+" 用时"+((Date.now()-t0)/1000).toFixed(1)+"s");
+  log("下单#"+tries+" code="+j.code+" "+(j.msg||"")+" 已发"+tries+" 失败"+fails+" 用时"+((Date.now()-t0)/1000).toFixed(1)+"s");
   if(j.code==1&&j.data){
     $("statGot").textContent=$("num").value;$("orderNoText").textContent="订单 "+(j.data.order_sn||"");
     log("下单成功 订单 "+(j.data.order_sn||"")+" id="+(j.data.order_id||""));
@@ -124,27 +124,49 @@ async function buyOnce(){
     return "ok";
   }
   fails++;
-  if(/售罄|已售完|库存不足|已结束|限购|已购买/.test(j.msg||""))return "stop";
+  if(/限购|已购买|已达上限|没有资格|无资格|验证码|滑块|人机/.test(j.msg||""))return "stop";
+  if(/频繁|限流|太快/.test(j.msg||""))return "freq";
   return "retry";
 }
 $("btnArm").onclick=async function(){
-  if(running){log("已在运行");return}
+  if(running){log("已武装运行中，别连点；要重武装先点停止");return}
+  var gen=++armGen;
   running=true;tries=0;fails=0;stat("武装中");
-  if(!token&&!await login()){running=false;stat("未开始");return}
+  log("武装开始：核登录/藏品后倒计时，到点前2秒预热连打");
+  if(!token&&!await login()){if(gen===armGen){running=false;stat("未开始")}return}
+  if(gen!==armGen||!running)return;
   if(!$("goodsId").value)await loadGoods();
-  if(!$("goodsId").value){log("没goods_id停");running=false;stat("未开始");return}
+  if(gen!==armGen||!running)return;
+  if(!$("goodsId").value){log("没goods_id停，先测登录拉藏品");running=false;stat("未开始");return}
   var start=$("start").value?new Date($("start").value).getTime():Date.now();
-  log("已武装 goods_id="+$("goodsId").value+" 等开抢");stat("等待开抢");
-  while(running&&Date.now()<start)await sleep(200);
-  t0=Date.now();stat("抢购中");
-  while(running){
-    try{var r=await buyOnce();if(r!=="retry"){log("停止 "+r);stat(r==="ok"?"已抢到":"已结束");break}}
-    catch(e){fails++;log("网络错误 "+e.message+" 已发"+tries+" 失败"+fails+" 用时"+((Date.now()-t0)/1000).toFixed(1)+"s 继续")}
-    await sleep(parseInt($("interval").value)||300);
+  if(isNaN(start))start=Date.now();
+  var fireAt=start-LEAD, gap=Math.max(100,parseInt($("interval").value)||300), curGap=gap;
+  var deadline=Math.max(start+180000,Date.now()+60000);
+  log("已武装 goods_id="+$("goodsId").value+" 开抢 "+new Date(start).toLocaleTimeString()+"，提前2秒开打，间隔"+gap+"ms");stat("等待开抢");
+  var lastLog=0;
+  while(running&&gen===armGen&&Date.now()<fireAt){
+    var left=start-Date.now();
+    if(Date.now()-lastLog>=(left<65000?1000:10000)){lastLog=Date.now();log("距开抢 "+Math.ceil(left/1000)+" 秒（到点前2秒开打）");stat("距开抢"+Math.ceil(left/1000)+"秒")}
+    await sleep(left>60000?500:50);
   }
-  running=false;
+  if(!running||gen!==armGen){log("武装已取消，未开打");return}
+  t0=Date.now();stat("抢购中");
+  log("开打! CreateOrder goods_id="+$("goodsId").value+" 距开抢"+((start-Date.now())/1000).toFixed(1)+"秒");
+  while(running&&gen===armGen&&Date.now()<deadline){
+    var shotAt=Date.now(), r;
+    try{r=await buyOnce()}
+    catch(e){fails++;log("网络错误 "+e.message+" 已发"+tries+" 失败"+fails+" 用时"+((Date.now()-t0)/1000).toFixed(1)+"s 继续");r="retry"}
+    if(r==="ok"){log("抢到，共"+tries+"发");stat("已抢到");break}
+    if(r==="stop"){log("限购/验证停，共"+tries+"发");stat("已结束");break}
+    if(!running||gen!==armGen)break;
+    if(r==="freq"){curGap=Math.min(900,curGap+150);log("访问频繁，退避"+curGap+"ms再打");await sleep(curGap);continue}
+    if(curGap>gap)curGap=Math.max(gap,Math.floor(curGap*0.7));
+    var wait=curGap-(Date.now()-shotAt);
+    if(wait>0)await sleep(wait);
+  }
+  if(gen===armGen){running=false;if($("statState").textContent==="抢购中"){stat("已结束");log("窗口打完没抢到，共"+tries+"发 失败"+fails)}}
 };
-$("btnStop").onclick=function(){running=false;stat("已停止");log("已停止 已发"+tries+" 失败"+fails)};
+$("btnStop").onclick=function(){armGen++;running=false;stat("已停止");log("已停止（真停）已发"+tries+" 失败"+fails)};
 $("btnCopy").onclick=function(){$("payLink").select();document.execCommand("copy");log("支付链接已复制")};
 $("btnOpen").onclick=function(){if($("payLink").value)window.open($("payLink").value)};
 log("就绪，测登录自动拉藏品选功夫羊¥198");
