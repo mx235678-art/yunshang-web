@@ -68,7 +68,7 @@ input,select{font-family:inherit;border:none;outline:none;width:100%;border-radi
         <div style="flex:1;min-width:0;margin-left:10px"><div class="lab11">间隔ms</div><input class="inp inp15" id="interval" value="300" inputmode="numeric"></div>
       </div>
       <input class="inp" id="goodsId" placeholder="goods_id（下拉自动填）" style="margin-top:8px"><input class="inp" id="batchId" value="14" placeholder="batch_id" style="margin-top:8px">
-      <div class="hint">提前武装看倒计时，到点前2秒预热连打；抢到出支付链接手动付</div>
+      <div class="hint">提前武装看倒计时，到点前2秒预热连打，一直抢到发售结束；抢到出支付链接手动付</div>
     </div>
     <div class="card">
       <div class="cardhead"><span class="ic" style="color:#a61e1e">⬢</span><span class="ct"> 支付链接</span><span class="rt">手动支付</span></div>
@@ -141,7 +141,7 @@ $("btnArm").onclick=async function(){
   var start=$("start").value?new Date($("start").value).getTime():Date.now();
   if(isNaN(start))start=Date.now();
   var fireAt=start-LEAD, gap=Math.max(100,parseInt($("interval").value)||300), curGap=gap;
-  var deadline=Math.max(start+180000,Date.now()+60000);
+  var deadline=Math.max(start+1800000,Date.now()+60000);
   log("已武装 goods_id="+$("goodsId").value+" 开抢 "+new Date(start).toLocaleTimeString()+"，提前2秒开打，间隔"+gap+"ms");stat("等待开抢");
   var lastLog=0;
   while(running&&gen===armGen&&Date.now()<fireAt){
