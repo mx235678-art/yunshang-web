@@ -54,20 +54,20 @@ input,select{font-family:inherit;border:none;outline:none;width:100%;border-radi
       <input class="inp inp15" id="account" placeholder="手机号/账号" style="margin-top:10px">
       <input class="inp inp15" id="pwd" type="password" placeholder="登录密码" style="margin-top:8px">
       <div class="row" style="margin-top:8px"><button id="btnLogin" style="flex:1;height:42px;font-size:14px;color:#a61e1e;background:#fff0f0">测登录</button></div>
-      <div class="hint">测登录后自动拉藏品下拉，自动选功夫羊¥198</div>
+      <div class="hint">测登录后自动拉藏品下拉，自动选发财猪¥88</div>
     </div>
     <div class="card">
-      <div class="cardhead"><span class="ic" style="color:#c92a2a">★</span><span class="ct" id="saleTitle"> 首发抢购 ¥198</span><span style="font-size:11px;font-weight:bold;color:#c92a2a">手动支付</span></div>
+      <div class="cardhead"><span class="ic" style="color:#c92a2a">★</span><span class="ct" id="saleTitle"> 首发抢购 ¥88</span><span style="font-size:11px;font-weight:bold;color:#c92a2a">手动支付</span></div>
       <select class="selbtn" id="goodsSel"><option value="">选择藏品 ▼（测登录后自动拉取）</option></select>
       <div class="row" style="margin-top:8px;align-items:flex-start">
-        <div style="flex:1;min-width:0"><div class="lab11">价格</div><input class="inp inp15" id="price" value="198"></div>
+        <div style="flex:1;min-width:0"><div class="lab11">价格</div><input class="inp inp15" id="price" value="88"></div>
         <div style="flex:1;min-width:0;margin-left:10px"><div class="lab11">数量</div><input class="inp inp15" id="num" value="1" inputmode="numeric"></div>
       </div>
       <div class="row" style="margin-top:8px;align-items:flex-start">
-        <div style="flex:1;min-width:0"><div class="lab11">开抢时间</div><input class="inp" id="start" type="datetime-local" value="2026-12-31T20:00" style="font-size:15px"></div>
+        <div style="flex:1;min-width:0"><div class="lab11">开抢时间</div><input class="inp" id="start" type="datetime-local" value="2027-01-01T18:30" style="font-size:15px"></div>
         <div style="flex:1;min-width:0;margin-left:10px"><div class="lab11">间隔ms</div><input class="inp inp15" id="interval" value="300" inputmode="numeric"></div>
       </div>
-      <input class="inp" id="goodsId" placeholder="goods_id（下拉自动填）" style="margin-top:8px">
+      <input class="inp" id="goodsId" placeholder="goods_id（下拉自动填）" style="margin-top:8px"><input class="inp" id="batchId" value="14" placeholder="batch_id" style="margin-top:8px">
       <div class="hint">提前武装看倒计时，到点前2秒预热连打；抢到出支付链接手动付</div>
     </div>
     <div class="card">
@@ -92,28 +92,28 @@ function $(i){return document.getElementById(i)}
 setInterval(function(){$("clock").textContent=new Date().toLocaleTimeString()},500);
 function log(m){var e=$("logText");e.textContent="["+new Date().toLocaleTimeString()+"] "+m+"\n"+e.textContent}
 function stat(s){$("statState").textContent=s}
-["account","pwd","price","num","goodsId","interval"].forEach(function(k){var v=localStorage.getItem("ys_"+k);if(v)$(k).value=v;$(k).onchange=function(){localStorage.setItem("ys_"+k,$(k).value);if(k==="price")$("statPrice").textContent="¥"+$(k).value}});
-if($("price").value=="20"||$("price").value=="20.00")$("price").value="198";$("statPrice").textContent="¥"+$("price").value;
+["account","pwd","num","goodsId","interval","batchId"].forEach(function(k){var v=localStorage.getItem("ys_"+k);if(v)$(k).value=v;$(k).onchange=function(){localStorage.setItem("ys_"+k,$(k).value);if(k==="price")$("statPrice").textContent="¥"+$(k).value}});
+$("price").value="88";$("statPrice").textContent="¥"+$("price").value;
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 async function api(path,data){var h={"Content-Type":"application/json"};if(token)h.token=token;var r=await fetch(API+path,{method:"POST",headers:h,body:JSON.stringify(data||{})});return await r.json()}
 async function login(){var j=await api("/user/login",{account:$("account").value,password:$("pwd").value});if(j.code==1&&j.data&&j.data.userinfo){token=j.data.userinfo.token;localStorage.setItem("ys_token",token);log("登录成功");return true}log("登录失败 code="+j.code+" "+(j.msg||""));return false}
 function rowsOf(j){var d=j.data||{};return d.list||d.data||(Array.isArray(d)?d:[])}
 async function loadGoods(){
-  var price=parseFloat($("price").value)||198,sel=$("goodsSel");sel.innerHTML="";var all=[];
+  var price=parseFloat($("price").value)||88,sel=$("goodsSel");sel.innerHTML="";var all=[];
   for(var t of [2,1]){var j=await api("/box/blind_box/list",{list_rows:50,page:1,goods_type:t});var rows=rowsOf(j);log("发售列表 type="+t+" code="+j.code+" 共"+rows.length);rows.forEach(function(r){r.goods_type=t;all.push(r)})}
   if(!all.length){for(var ty of [10,20]){var s2=await api("/index/getSeries?type="+ty,{});var series=rowsOf(s2);log("系列 type="+ty+" 共"+series.length);for(var i=0;i<series.length;i++){var g=await api("/index/getCollectionGoods",{series_id:series[i].id||series[i].series_id});rowsOf(g).forEach(function(r){all.push(r)})}}}
   log("藏品共"+all.length+"件");
-  all.forEach(function(r){var p=parseFloat(r.price||r.sale_price||r.goods_price||0),n=r.goods_name||r.name||r.title||"",id=r.id||r.goods_id;log(n+" ¥"+p+" id="+id+" type="+r.goods_type);var o=document.createElement("option");o.value=id;o.textContent=n+" ¥"+p+" id="+id;o.dataset.name=n;o.dataset.price=p;o.dataset.type=r.goods_type||1;sel.appendChild(o)});
+  all.forEach(function(r){var p=parseFloat(r.price||r.sale_price||r.goods_price||0),n=r.goods_name||r.name||r.title||"",id=r.id||r.goods_id;log(n+" ¥"+p+" id="+id+" type="+r.goods_type);var o=document.createElement("option");o.value=id;o.textContent=n+" ¥"+p+" id="+id;o.dataset.name=n;o.dataset.price=p;o.dataset.type=r.goods_type||1;o.dataset.batch=r.batch_id||"";sel.appendChild(o)});
   for(var k=0;k<sel.options.length;k++){if(Math.abs(parseFloat(sel.options[k].dataset.price)-price)<0.01){sel.selectedIndex=k;break}}
-  if(sel.value){$("goodsId").value=sel.value;window.GTYPE=sel.options[sel.selectedIndex].dataset.type;$("saleTitle").textContent=" 首发抢购《"+sel.options[sel.selectedIndex].dataset.name+"》¥"+price;log("自动选 "+sel.options[sel.selectedIndex].textContent)}
+  if(sel.value){$("goodsId").value=sel.value;window.GTYPE=sel.options[sel.selectedIndex].dataset.type;if(sel.options[sel.selectedIndex].dataset.batch)$("batchId").value=sel.options[sel.selectedIndex].dataset.batch;$("saleTitle").textContent=" 首发抢购《"+sel.options[sel.selectedIndex].dataset.name+"》¥"+price;log("自动选 "+sel.options[sel.selectedIndex].textContent)}
   else log("没找到¥"+price+"藏品，下拉手选或手填goods_id");
 }
-$("goodsSel").onchange=function(){var o=this.options[this.selectedIndex];if(!o)return;$("goodsId").value=o.value;$("price").value=o.dataset.price;$("statPrice").textContent="¥"+o.dataset.price;$("saleTitle").textContent=" 首发抢购《"+o.dataset.name+"》¥"+o.dataset.price;log("已选 "+o.textContent)};
+$("goodsSel").onchange=function(){var o=this.options[this.selectedIndex];if(!o)return;$("goodsId").value=o.value;window.GTYPE=o.dataset.type;if(o.dataset.batch)$("batchId").value=o.dataset.batch;$("price").value=o.dataset.price;$("statPrice").textContent="¥"+o.dataset.price;$("saleTitle").textContent=" 首发抢购《"+o.dataset.name+"》¥"+o.dataset.price;log("已选 "+o.textContent)};
 $("btnLogin").onclick=async function(){stat("登录中");if(await login()){stat("已登录");await loadGoods()}else stat("未开始")};
 function findLink(o){if(!o)return"";if(typeof o==="string")return /^https?:/.test(o)?o:"";for(var k in o){var v=findLink(o[k]);if(v)return v}return""}
 async function buyOnce(){
   tries++;
-  var j=await api("/order/pay/CreateOrder",{goods_type:parseInt(window.GTYPE||1),goods_id:$("goodsId").value,num:parseInt($("num").value)||1,pay_type:4,pay_way:"huifu",batch_id:"",price:1});
+  var j=await api("/order/pay/CreateOrder",{goods_type:parseInt(window.GTYPE||1),goods_id:$("goodsId").value,num:parseInt($("num").value)||1,pay_type:4,pay_way:"huifu",batch_id:$("batchId").value,price:1});
   log("下单#"+tries+" code="+j.code+" "+(j.msg||"")+" 已发"+tries+" 失败"+fails+" 用时"+((Date.now()-t0)/1000).toFixed(1)+"s");
   if(j.code==1&&j.data){
     $("statGot").textContent=$("num").value;$("orderNoText").textContent="订单 "+(j.data.order_sn||"");
