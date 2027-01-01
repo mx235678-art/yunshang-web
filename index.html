@@ -95,7 +95,7 @@ function stat(s){$("statState").textContent=s}
 ["account","pwd","num","goodsId","batchId"].forEach(function(k){var v=localStorage.getItem("ys_"+k);if(v)$(k).value=v;$(k).onchange=function(){localStorage.setItem("ys_"+k,$(k).value);if(k==="price")$("statPrice").textContent="¥"+$(k).value}});
 $("price").value="88";$("statPrice").textContent="¥"+$("price").value;
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
-async function api(path,data){var h={"Content-Type":"application/json"};if(token)h.token=token;var r=await fetch(API+path,{method:"POST",headers:h,body:JSON.stringify(data||{})});return await r.json()}
+async function api(path,data){var h={"Content-Type":"application/json"};if(token)h.token=token;var c=new AbortController();setTimeout(function(){c.abort()},5000);var r=await fetch(API+path,{method:"POST",headers:h,body:JSON.stringify(data||{}),signal:c.signal});return await r.json()}
 async function login(){var j=await api("/user/login",{account:$("account").value,password:$("pwd").value});if(j.code==1&&j.data&&j.data.userinfo){token=j.data.userinfo.token;localStorage.setItem("ys_token",token);log("登录成功");return true}log("登录失败 code="+j.code+" "+(j.msg||""));return false}
 function rowsOf(j){var d=j.data||{};return d.list||d.data||(Array.isArray(d)?d:[])}
 async function loadGoods(){
@@ -136,7 +136,7 @@ $("btnArm").onclick=async function(){
   log("武装开始：核登录/藏品后倒计时，到点前2秒预热连打");
   if(!token&&!await login()){if(gen===armGen){running=false;stat("未开始")}return}
   if(gen!==armGen||!running)return;
-  await loadGoods();
+  if(!$("goodsId").value){try{await loadGoods()}catch(e){log("拉藏品超时 "+e.message)}}
   if(gen!==armGen||!running)return;
   if(!$("goodsId").value)log("发售藏品还没出来，倒计时中每15秒重拉，直到出来");
   var start=$("start").value?new Date($("start").value).getTime():Date.now();
@@ -171,5 +171,5 @@ $("btnArm").onclick=async function(){
 $("btnStop").onclick=function(){armGen++;running=false;stat("已停止");log("已停止（真停）已发"+tries+" 失败"+fails)};
 $("btnCopy").onclick=function(){$("payLink").select();document.execCommand("copy");log("支付链接已复制")};
 $("btnOpen").onclick=function(){if($("payLink").value)window.open($("payLink").value)};
-log("就绪，测登录自动拉藏品选功夫羊¥198");
+log("就绪，测登录自动拉藏品选发财猪¥88");
 </script></body></html>
