@@ -138,7 +138,7 @@ $("btnArm").onclick=async function(){
   if(gen!==armGen||!running)return;
   await loadGoods();
   if(gen!==armGen||!running)return;
-  if(!$("goodsId").value){log("没goods_id停，先测登录拉藏品");running=false;stat("未开始");return}
+  if(!$("goodsId").value)log("发售藏品还没出来，倒计时中每15秒重拉，直到出来");
   var start=$("start").value?new Date($("start").value).getTime():Date.now();
   if(isNaN(start))start=Date.now();
   var fireAt=start-LEAD, gap=Math.max(100,parseInt($("interval").value)||300), curGap=gap;
@@ -148,6 +148,7 @@ $("btnArm").onclick=async function(){
   while(running&&gen===armGen&&Date.now()<fireAt){
     var left=start-Date.now();
     if(Date.now()-lastLog>=(left<65000?1000:10000)){lastLog=Date.now();log("距开抢 "+Math.ceil(left/1000)+" 秒（到点前2秒开打）");stat("距开抢"+Math.ceil(left/1000)+"秒")}
+    if(!$("goodsId").value&&Date.now()-(window._lastLoad||0)>15000){window._lastLoad=Date.now();await loadGoods()}
     await sleep(left>60000?500:50);
   }
   if(!running||gen!==armGen){log("武装已取消，未开打");return}
