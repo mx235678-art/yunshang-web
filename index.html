@@ -92,7 +92,7 @@ function $(i){return document.getElementById(i)}
 setInterval(function(){$("clock").textContent=new Date().toLocaleTimeString()},500);
 function log(m){var e=$("logText");e.textContent="["+new Date().toLocaleTimeString()+"] "+m+"\n"+e.textContent}
 function stat(s){$("statState").textContent=s}
-["account","pwd","num","goodsId","interval","batchId"].forEach(function(k){var v=localStorage.getItem("ys_"+k);if(v)$(k).value=v;$(k).onchange=function(){localStorage.setItem("ys_"+k,$(k).value);if(k==="price")$("statPrice").textContent="¥"+$(k).value}});
+["account","pwd","num","goodsId","batchId"].forEach(function(k){var v=localStorage.getItem("ys_"+k);if(v)$(k).value=v;$(k).onchange=function(){localStorage.setItem("ys_"+k,$(k).value);if(k==="price")$("statPrice").textContent="¥"+$(k).value}});
 $("price").value="88";$("statPrice").textContent="¥"+$("price").value;
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 async function api(path,data){var h={"Content-Type":"application/json"};if(token)h.token=token;var r=await fetch(API+path,{method:"POST",headers:h,body:JSON.stringify(data||{})});return await r.json()}
